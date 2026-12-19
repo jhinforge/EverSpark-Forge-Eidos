@@ -24,8 +24,14 @@ fn reference_factors(height: f64, heads: f64, factors: Values) -> PyResult<Value
     Ok(eidos_core::body::coefficients(&m))
 }
 
+#[pyfunction]
+fn head_profile(head: f64, shoulder: f64, adaptive: bool, youth: f64) -> PyResult<Values> {
+    eidos_core::head::profile(head, shoulder, adaptive, youth).map_err(PyValueError::new_err)
+}
+
 #[pymodule]
 fn eidos_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(head_profile, module)?)?;
     module.add_function(wrap_pyfunction!(independent_body, module)?)?;
     module.add_function(wrap_pyfunction!(reference_factors, module)?)?;
     module.add("REFERENCE_HEADS", eidos_core::body::HEADS)?;

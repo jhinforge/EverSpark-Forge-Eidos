@@ -19,3 +19,4 @@ fn span_contract() {
     assert_eq!(symmetric_span(f64::MAX, f64::MAX), None);
 }
 pub mod body;
+pub mod head;

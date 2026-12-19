@@ -40,6 +40,16 @@ def preview(values):
     mode = values.pop("mode", "linked")
     if mode not in ("linked", "free"):
         raise ValueError("模式无效")
+    style = {
+        "adaptive_head": values.pop("adaptive_head", False),
+        "youth": values.pop("youth", 0.0),
+    }
+    if (
+        type(style["adaptive_head"]) is not bool
+        or type(style["youth"]) not in (int, float)
+        or not math.isfinite(style["youth"])
+    ):
+        raise ValueError("头部参数无效")
     required = VIEW | SEGMENTS if mode == "free" else DEFAULTS.keys() | FACTORS
     if not required <= values.keys() <= required | {"torso", "frame"}:
         raise ValueError("参数不完整")
@@ -56,15 +66,15 @@ def preview(values):
         height = values.pop("height_mm")
         heads = values.pop("heads")
         factors = values
-    data = build(height, heads, factors, **viewport)
+    data = build(height, heads, factors, **viewport, **style)
     data["mode"] = mode
     m = data["measurements_mm"]
     linked = native.reference_factors(height, heads, factors)
     return {
         "data": data,
         "svg": svg(data),
-        "linked": linked | viewport | {"height_mm": height, "heads": heads},
-        "free": {k: m[k] for k in SEGMENTS} | viewport,
+        "linked": linked | style | viewport | {"height_mm": height, "heads": heads},
+        "free": {k: m[k] for k in SEGMENTS} | style | viewport,
     }
 
 

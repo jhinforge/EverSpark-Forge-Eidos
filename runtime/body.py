@@ -15,11 +15,23 @@ def build(
     width=1024,
     height=1536,
     fill=0.9,
+    *,
+    adaptive_head=False,
+    youth=0.0,
 ):
     if not (math.isfinite(fill) and fill > 0 and width > 0 and height > 0):
         raise ValueError("invalid viewport or fill")
     factors = factors or {}
     m, points = native.female_body(height_mm, heads, factors)
+    shape = native.head_profile(
+        m["head_height"], m["shoulder_width"], adaptive_head, youth
+    )
+    m["head_width"] = shape["width_mm"]
+    for side, sign in (("l", -1), ("r", 1)):
+        points["head_" + side] = (
+            sign * m["head_width"] / 2,
+            shape["widest_y"] * m["head_height"],
+        )
     scale = height * fill / height_mm
     top = (height - height * fill) / 2
     pixels = {
@@ -28,6 +40,7 @@ def build(
     if not all(math.isfinite(v) for point in pixels.values() for v in point):
         raise ValueError("non-finite viewport projection")
     return {
+        "head_style": {"adaptive_head": adaptive_head, "youth": youth, "shape": shape},
         "profile": "aist-1991-92-female-v1",
         "heads": heads,
         "factors": factors,
@@ -82,19 +95,24 @@ def svg(data):
 
         x, y = pt("head")
         chin = p["chin"][1]
-        add(
-            f'<path stroke="none" d="M{cx} {top} Q{x} {top} {x} {y} C{x} {(y + chin) / 2} {cx + 0.45 * (x - cx)} {chin} {cx} {chin}Z"/>'
-        )
-        add(
-            f'<path fill="none" d="M{cx} {top} Q{x} {top} {x} {y} C{x} {(y + chin) / 2} {cx + 0.45 * (x - cx)} {chin} {cx} {chin}"/>'
-        )
+        shape = data.get("head_style", {}).get("shape", {})
+        cheek_y = y + (chin - y) * shape.get("cheek", 0.5)
+        jaw_x = cx + (x - cx) * shape.get("jaw", 0.45)
+        crown = shape.get("crown", 2 / 3)
+        dome = f"Q{x} {top} {x} {y}"
+        if crown != 2 / 3:
+            dome = f"C{cx + crown * (x - cx)} {top} {x} {y - crown * (y - top)} {x} {y}"
+        curve_head = f"M{cx} {top} {dome} C{x} {cheek_y} {jaw_x} {chin} {cx} {chin}"
+        add(f'<path stroke="none" d="{curve_head}Z"/>')
+        add(f'<path fill="none" d="{curve_head}"/>')
         sx, sy = pt("shoulder")
         wx, wy = pt("waist")
         hx, hy = pt("hip")
         kx, ky = pt("knee")
         ax, ay = pt("ankle")
         cy = p["crotch"][1]
-        nx = cx + (x - cx) * 0.52
+        nx = cx + (x - cx) * shape.get("neck", 0.52)
+        neck_y = sy - (sy - chin) * shape.get("shoulder_lift", 0.0)
         r = (kx - cx) * 0.47
         a = r * 0.7
         add(f'<path stroke="none" d="M{cx} {chin} H{nx} V{sy} H{cx}Z"/>')
@@ -110,7 +128,7 @@ def svg(data):
         )
         add(f'<path d="{arm_curve}"/>')
         curve = (
-            f"M{nx} {chin} Q{nx} {sy} {shoulder_x} {sy} "
+            f"M{nx} {chin} Q{nx} {neck_y} {shoulder_x} {sy} "
             f"C{shoulder_x - radius * 0.25} {(sy + wy) / 2} {wx} {(sy + wy) / 2} {wx} {wy} "
             f"C{wx} {(wy + hy) / 2} {hx} {(wy + hy) / 2} {hx} {hy} "
             f"Q{hx} {(hy + ky) / 2} {kx + r} {ky} "
@@ -156,6 +174,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--height-mm", type=float, default=1595.4)
     parser.add_argument("--heads", type=float, default=native.REFERENCE_HEADS)
+    parser.add_argument("--adaptive-head", action="store_true")
+    parser.add_argument("--youth", type=float, default=0.0)
     parser.add_argument("--width", type=int, default=1024)
     parser.add_argument("--height", type=int, default=1536)
     parser.add_argument("--fill", type=float, default=0.9)
@@ -168,7 +188,14 @@ def main():
             key, value = item.split("=", 1)
             factors[key] = float(value)
         data = build(
-            args.height_mm, args.heads, factors, args.width, args.height, args.fill
+            args.height_mm,
+            args.heads,
+            factors,
+            args.width,
+            args.height,
+            args.fill,
+            adaptive_head=args.adaptive_head,
+            youth=args.youth,
         )
         drawing = svg(data)
         payload = json.dumps(data, indent=2, allow_nan=False)

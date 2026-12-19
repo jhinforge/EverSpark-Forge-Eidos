@@ -44,9 +44,41 @@ class PanelTest(unittest.TestCase):
                 ):
                     self.assertAlmostEqual(a, b)
 
+    def test_head_style(self):
+        original = preview(self.values | {"heads": 5})
+        adaptive = preview(self.values | {"heads": 5, "adaptive_head": True})
+        styled = preview(adaptive["linked"] | {"youth": 100})
+        self.assertEqual(
+            original["free"]["head_height"], adaptive["free"]["head_height"]
+        )
+        self.assertLess(
+            adaptive["data"]["measurements_mm"]["head_width"],
+            original["data"]["measurements_mm"]["head_width"],
+        )
+        self.assertNotEqual(adaptive["svg"], styled["svg"])
+        for key in ("top", "chin", "shoulder_l", "waist_r", "sole_r"):
+            self.assertEqual(
+                original["data"]["points_mm"][key], styled["data"]["points_mm"][key]
+            )
+        free = preview(styled["free"] | {"mode": "free"})
+        self.assertAlmostEqual(
+            free["data"]["measurements_mm"]["head_width"],
+            styled["data"]["measurements_mm"]["head_width"],
+        )
+        self.assertEqual(free["linked"]["youth"], 100)
+        self.assertTrue(free["linked"]["adaptive_head"])
+        self.assertEqual(
+            original["svg"],
+            preview(self.values | {"heads": 5, "youth": 0, "adaptive_head": False})[
+                "svg"
+            ],
+        )
+
     def test_bad_inputs(self):
         for extra in (
             {"heads": None},
+            {"youth": None},
+            {"adaptive_head": 1},
             {"fill": -1},
             {"shin": 20},
             {"width": 999.5},

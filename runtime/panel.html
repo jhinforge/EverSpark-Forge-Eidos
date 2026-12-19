@@ -358,7 +358,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    #linked {
+    :is(#linked, #adaptive_head) {
       appearance: none;
       background: #b8c7c6;
       width: 38px;
@@ -368,10 +368,10 @@
       padding: 3px;
       border: none;
     }
-    #linked:checked {
+    :is(#linked, #adaptive_head):checked {
       background: var(--green);
     }
-    #linked:before {
+    :is(#linked, #adaptive_head):before {
       content: "";
       display: block;
       width: 16px;
@@ -379,10 +379,10 @@
       border-radius: 50%;
       background: white;
     }
-    #linked:checked:before {
+    :is(#linked, #adaptive_head):checked:before {
       transform: translateX(16px);
     }
-    #linked:disabled {
+    :is(#linked, #adaptive_head):disabled {
       opacity: 0.6;
     }
     .row[hidden] {
@@ -423,6 +423,17 @@
             disabled
         /></label>
         <div class="hint" id="modeHint"></div>
+        <label
+          >头部自适应<input
+            type="checkbox"
+            role="switch"
+            id="adaptive_head"
+            disabled
+        /></label>
+        <div class="hint">
+          参考肩宽修正头宽，保持头高。幼态程度 0 为原形，可试 50 或
+          100，负值反向调节。
+        </div>
       </div>
       <div id="inputs"></div>
     </aside>
@@ -468,6 +479,7 @@
           ["heads", "头身比"],
           ["head_height", "头高 mm"],
           ["torso", "躯干长"],
+          ["youth", "幼态程度"],
         ],
       ],
       [
@@ -580,6 +592,14 @@
           // The thumb represents a relative adjustment, never an absolute limit.
           let anchor;
           slider.oninput = () => {
+            if (key === "youth") {
+              anchor ??= Number.isFinite(values[key]) ? values[key] : 0;
+              number.value = anchor + slider.valueAsNumber;
+              values[key] = number.valueAsNumber;
+              slider.setAttribute("aria-valuetext", number.value);
+              queue(key);
+              return;
+            }
             anchor ??=
               values[key] > 0
                 ? values[key]
@@ -635,6 +655,10 @@
       const linked = mode === "linked";
       values = linked ? { ...defaults, frame: 1, torso: 1, ...v } : { ...v };
       delete values.mode;
+      values.youth ??= 0;
+      values.adaptive_head ??= false;
+      $("adaptive_head").checked = values.adaptive_head;
+      $("adaptive_head").disabled = false;
       torsoDrives = false;
       $("linked").checked = linked;
       $("modeHint").textContent = linked
@@ -651,17 +675,23 @@
         }
       queue();
     }
+    $("adaptive_head").onchange = () => {
+      values.adaptive_head = $("adaptive_head").checked;
+      queue("adaptive_head");
+    };
     $("linked").onchange = () =>
       load($("linked").checked ? last.linked : { ...last.free, mode: "free" });
     function markChanges() {
       for (const key in values) {
-        if (key === "frame") continue;
+        if (key === "frame" || key === "adaptive_head") continue;
         const base =
-          mode === "free"
-            ? freeDefaults[key]
-            : key === "torso"
-              ? 1
-              : defaults[key];
+          key === "youth"
+            ? 0
+            : mode === "free"
+              ? freeDefaults[key]
+              : key === "torso"
+                ? 1
+                : defaults[key];
         $(key).parentElement.classList.toggle(
           "changed",
           Math.abs(values[key] - base) > 1e-9,

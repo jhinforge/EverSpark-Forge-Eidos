@@ -1,4 +1,17 @@
 {
+  "head_style": {
+    "adaptive_head": false,
+    "youth": 0.0,
+    "shape": {
+      "cheek": 0.5,
+      "crown": 0.6666666666666666,
+      "jaw": 0.45,
+      "neck": 0.52,
+      "shoulder_lift": 0.0,
+      "widest_y": 0.45,
+      "width_mm": 153.80000000000004
+    }
+  },
   "profile": "aist-1991-92-female-v1",
   "heads": 6.969855832241153,
   "factors": {
