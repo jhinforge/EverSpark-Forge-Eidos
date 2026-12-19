@@ -8,6 +8,7 @@
   "measurements_mm": {
     "crotch_height": 750.5300000000001,
     "forearm": 228.6,
+    "frame": 145.60000000000005,
     "head_height": 228.9,
     "head_width": 153.80000000000004,
     "height": 1595.4,
@@ -16,6 +17,7 @@
     "shin": 396.33000000000004,
     "shoulder_width": 407.8,
     "thigh": 397.4,
+    "torso": 427.16999999999996,
     "upper_arm": 288.7,
     "waist_girth": 657.9,
     "waist_width": 210.15

@@ -29,8 +29,19 @@ FACTORS = {
 }
 
 
+VIEW = {"width", "height", "fill"}
+SEGMENTS = FACTORS | {"torso", "frame", "head_height"}
+
+
 def preview(values):
-    if not isinstance(values, dict) or values.keys() != DEFAULTS.keys() | FACTORS:
+    if not isinstance(values, dict):
+        raise TypeError("参数不完整")
+    values = values.copy()
+    mode = values.pop("mode", "linked")
+    if mode not in ("linked", "free"):
+        raise ValueError("模式无效")
+    required = VIEW | SEGMENTS if mode == "free" else DEFAULTS.keys() | FACTORS
+    if not required <= values.keys() <= required | {"torso", "frame"}:
         raise ValueError("参数不完整")
     if not all(
         type(x) in (int, float) and math.isfinite(x) and x > 0 for x in values.values()
@@ -38,11 +49,23 @@ def preview(values):
         raise ValueError("请使用正数")
     if any(type(values[key]) is not int for key in ("width", "height")):
         raise ValueError("画布尺寸应为整数")
-    data = build(
-        **{k: values[k] for k in DEFAULTS},
-        factors={k: values[k] for k in sorted(FACTORS)},
-    )
-    return {"data": data, "svg": svg(data)}
+    viewport = {k: values.pop(k) for k in VIEW}
+    if mode == "free":
+        height, heads, factors = native.independent_body(values)
+    else:
+        height = values.pop("height_mm")
+        heads = values.pop("heads")
+        factors = values
+    data = build(height, heads, factors, **viewport)
+    data["mode"] = mode
+    m = data["measurements_mm"]
+    linked = native.reference_factors(height, heads, factors)
+    return {
+        "data": data,
+        "svg": svg(data),
+        "linked": linked | viewport | {"height_mm": height, "heads": heads},
+        "free": {k: m[k] for k in SEGMENTS} | viewport,
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -87,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 4096:
                 return self.send_error(413)
             result = preview(json.loads(self.rfile.read(size)))
-        except (ValueError, OverflowError, RecursionError) as error:
+        except (TypeError, ValueError, OverflowError, RecursionError) as error:
             return self.respond({"error": str(error)}, status=422)
         self.respond(result)
 

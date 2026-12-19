@@ -84,7 +84,9 @@
       background: #125b54;
     }
     select {
-      height: 36px; min-width: 110px; padding-block: 0;
+      height: 36px;
+      min-width: 110px;
+      padding-block: 0;
       max-width: 160px;
     }
     main {
@@ -345,6 +347,47 @@
         flex: 1;
       }
     }
+    #modeBox {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    #modeBox label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #linked {
+      appearance: none;
+      background: #b8c7c6;
+      width: 38px;
+      height: 22px;
+      border-radius: 22px;
+      cursor: pointer;
+      padding: 3px;
+      border: none;
+    }
+    #linked:checked {
+      background: var(--green);
+    }
+    #linked:before {
+      content: "";
+      display: block;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: white;
+    }
+    #linked:checked:before {
+      transform: translateX(16px);
+    }
+    #linked:disabled {
+      opacity: 0.6;
+    }
+    .row[hidden] {
+      display: none;
+    }
   </style>
   <header>
     <div class="logo">
@@ -369,6 +412,17 @@
       <div class="bar">
         <h2>比例参数</h2>
         <button id="reset">恢复默认</button>
+      </div>
+      <div id="modeBox">
+        <label
+          >实测比例联动<input
+            type="checkbox"
+            role="switch"
+            id="linked"
+            checked
+            disabled
+        /></label>
+        <div class="hint" id="modeHint"></div>
       </div>
       <div id="inputs"></div>
     </aside>
@@ -412,6 +466,8 @@
         [
           ["height_mm", "身高 mm"],
           ["heads", "头身比"],
+          ["head_height", "头高 mm"],
+          ["torso", "躯干长"],
         ],
       ],
       [
@@ -506,7 +562,7 @@
             ? "<summary>画布设置</summary>"
             : "<h3>" + title + "</h3>";
         for (const [key, name] of fields) {
-          if (key !== "height") names[key] = name;
+          if (key !== "height" && key !== "head_height") names[key] = name;
           const row = document.createElement("div");
           row.className = "row";
           row.innerHTML =
@@ -524,15 +580,23 @@
           // The thumb represents a relative adjustment, never an absolute limit.
           let anchor;
           slider.oninput = () => {
-            anchor ??= values[key] > 0 ? values[key] : defaults[key];
+            anchor ??=
+              values[key] > 0
+                ? values[key]
+                : mode === "free"
+                  ? freeDefaults[key]
+                  : (defaults[key] ?? 1);
             const delta = slider.valueAsNumber;
             const next = pixels
-              ? Math.max(1, anchor + delta * Math.max(1, Math.round(anchor / 100)))
+              ? Math.max(
+                  1,
+                  anchor + delta * Math.max(1, Math.round(anchor / 100)),
+                )
               : Number((anchor * (1 + delta / 100)).toPrecision(12));
             number.value = next;
             values[key] = next;
             slider.setAttribute("aria-valuetext", number.value);
-            queue();
+            queue(key);
           };
           slider.onchange = () => {
             anchor = undefined;
@@ -542,14 +606,14 @@
             values[key] = number.valueAsNumber;
             slider.onchange();
             slider.setAttribute("aria-valuetext", number.value);
-            queue();
+            queue(key);
           };
           block.append(row);
         }
         if (title === "整体")
           block.insertAdjacentHTML(
             "beforeend",
-            '<p class="hint">滑块左右微调，松手回中，可反复拖动。右侧可直接输入数值。下方系数 1.00 为基准。</p>',
+            '<p class="hint">滑块左右微调，松手回中，可反复拖动。右侧可直接输入数值。</p>',
           );
         if (title === "围度")
           block.insertAdjacentHTML(
@@ -559,39 +623,76 @@
         $("inputs").append(block);
       }
     }
+    let mode = "linked",
+      torsoDrives = false;
+    function displayValue(key, value) {
+      const input = $(key);
+      input.value = Number(value.toPrecision(7));
+      input.previousElementSibling.setAttribute("aria-valuetext", input.value);
+    }
     function load(v) {
-      values = { ...v };
-      for (const key in defaults) {
-        const input = $(key);
-        input.value = key === "heads" && v[key] === defaults.heads ? Number(v[key].toFixed(5)) : v[key];
-        input.previousElementSibling.onchange();
-        input.previousElementSibling.setAttribute("aria-valuetext", input.value);
-      }
+      mode = v.mode || "linked";
+      const linked = mode === "linked";
+      values = linked ? { ...defaults, frame: 1, torso: 1, ...v } : { ...v };
+      delete values.mode;
+      torsoDrives = false;
+      $("linked").checked = linked;
+      $("modeHint").textContent = linked
+        ? "系数 1.00 为实测基准。躯干从肩线量到胯线。调躯干时身高固定，双腿等比缩放；调腿长时躯干随动。"
+        : "独立尺寸 · 毫米。躯干从肩线量到胯线。各段单独调整，身高与头身比自动计算。";
+      for (const [, fields] of groups)
+        for (const [key] of fields) {
+          const input = $(key);
+          input.parentElement.hidden = !(key in values);
+          if (key in values) {
+            displayValue(key, values[key]);
+            input.previousElementSibling.onchange();
+          }
+        }
       queue();
     }
+    $("linked").onchange = () =>
+      load($("linked").checked ? last.linked : { ...last.free, mode: "free" });
+    function markChanges() {
+      for (const key in values) {
+        if (key === "frame") continue;
+        const base =
+          mode === "free"
+            ? freeDefaults[key]
+            : key === "torso"
+              ? 1
+              : defaults[key];
+        $(key).parentElement.classList.toggle(
+          "changed",
+          Math.abs(values[key] - base) > 1e-9,
+        );
+      }
+    }
+    let freeDefaults = {};
     function status(message, error = false) {
       $("status").textContent = message;
       $("status").className = error ? "error" : "";
     }
     function lock(disabled) {
-      for (const id of ["svg", "json", "save"]) $(id).disabled = disabled;
+      for (const id of ["svg", "json", "save", "linked"])
+        $(id).disabled = disabled;
     }
-    function queue() {
+    function queue(key) {
+      if (key === "torso") torsoDrives = true;
+      if (key === "thigh" || key === "shin") torsoDrives = false;
       const id = ++serial;
       clearTimeout(timer);
       lock(true);
-      for (const k in defaults)
-        $(k).parentElement.classList.toggle(
-          "changed",
-          values[k] !== defaults[k],
-        );
+      markChanges();
+      const request = { ...values, mode };
+      if (mode === "linked" && !torsoDrives) delete request.torso;
       status("计算中…");
       timer = setTimeout(async () => {
         try {
           const res = await fetch("/preview", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(values),
+            body: JSON.stringify(request),
           });
           const result = await res.json();
           if (id !== serial) return;
@@ -601,7 +702,7 @@
               msg.includes("viewport")
                 ? "画布尺寸或占高比无效"
                 : msg.includes("incompatible")
-                  ? "比例冲突，请缩短肢体或调整头身比"
+                  ? "比例冲突，请检查躯干与四肢长度"
                   : "请输入有效的正数，画布宽高须为整数",
               true,
             );
@@ -612,6 +713,16 @@
             return;
           }
           last = result;
+          if (!freeDefaults.frame) freeDefaults = result.free;
+          if (mode === "linked") {
+            const derived = torsoDrives ? ["thigh", "shin"] : ["torso"];
+            for (const k of derived) {
+              values[k] = result.linked[k];
+              displayValue(k, values[k]);
+            }
+            torsoDrives = false;
+          }
+          markChanges();
           $("view").style.opacity = 1;
           $("view").innerHTML = result.svg;
           $("view")
@@ -623,7 +734,11 @@
             });
           $("dims").textContent = values.width + " × " + values.height + " px";
           const cropped = Object.values(result.data.points_px).some(
-            ([x, y]) => x < 0 || x > values.width || y < -1e-8 || y > values.height + 1e-8,
+            ([x, y]) =>
+              x < 0 ||
+              x > values.width ||
+              y < -1e-8 ||
+              y > values.height + 1e-8,
           );
           status(cropped ? "部分结构超出画布" : "● 已更新");
           report();
@@ -675,7 +790,8 @@
         .join("");
       $("report").textContent = coordinates
         ? "原点在画布左上角，X 向右，Y 向下。"
-        : "当前 " +
+        : m.height.toFixed(1) +
+          " mm · " +
           d.heads.toFixed(2) +
           " 头身 · 裆高占比 " +
           ((100 * m.crotch_height) / m.height).toFixed(1) +
@@ -708,7 +824,7 @@
         $("preset").value,
       )?.trim();
       if (!name || (presets.has(name) && !confirm("覆盖同名预设？"))) return;
-      persist(new Map(presets).set(name, { ...values }), name);
+      persist(new Map(presets).set(name, { ...values, mode }), name);
     };
     $("remove").onclick = () => {
       const name = $("preset").value;
@@ -728,9 +844,9 @@
         const a = document.createElement("a");
         a.download =
           "Eidos_" +
-          values.height_mm +
+          Number(last.data.measurements_mm.height.toFixed(2)) +
           "mm_" +
-          values.heads.toFixed(2) +
+          last.data.heads.toFixed(2) +
           "heads_" +
           Date.now() +
           "." +

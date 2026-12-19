@@ -29,6 +29,21 @@ class PanelTest(unittest.TestCase):
         cropped = preview(self.values | {"fill": 1.5})["data"]
         self.assertLess(cropped["points_px"]["top"][1], 0)
 
+    def test_mode_roundtrip(self):
+        base = preview(self.values | {"heads": 7.25, "shin": 1.08})
+        free = preview(base["free"] | {"mode": "free"})
+        longer = preview(
+            base["free"] | {"mode": "free", "torso": base["free"]["torso"] + 50}
+        )
+        self.assertAlmostEqual(longer["data"]["measurements_mm"]["height"], 1645.4)
+        self.assertAlmostEqual(longer["free"]["shin"], base["free"]["shin"])
+        for original, switched in [(base, free), (longer, preview(longer["linked"]))]:
+            for name, point in original["data"]["points_mm"].items():
+                for a, b in zip(
+                    point, switched["data"]["points_mm"][name], strict=True
+                ):
+                    self.assertAlmostEqual(a, b)
+
     def test_bad_inputs(self):
         for extra in (
             {"heads": None},
