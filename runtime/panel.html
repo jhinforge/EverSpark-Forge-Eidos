@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Eidos · 人体比例编辑器</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        14px system-ui,
+        "Microsoft YaHei",
+        sans-serif;
+      color: #182f34;
+      --green: #126e65;
+      --line: #dce4e2;
+      --muted: #5b706f;
+      font-variant-numeric: tabular-nums;
+    }
+    header,
+    .bar,
+    .row,
+    nav,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header {
+      height: 66px;
+      border-bottom: 1px solid var(--line);
+      padding: 0 22px;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font: bold 21px system-ui;
+      letter-spacing: 2px;
+    }
+    .logo svg {
+      width: 31px;
+      height: 31px;
+    }
+    header span {
+      color: var(--muted);
+      border-left: 1px solid var(--line);
+      padding-left: 16px;
+      margin-left: 6px;
+    }
+    .push {
+      margin-left: auto;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #cfdbd8;
+      border-radius: 7px;
+      background: white;
+      padding: 7px 11px;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #edf6f3;
+      border-color: var(--green);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .primary {
+      color: white;
+      background: var(--green);
+      border-color: var(--green);
+    }
+    .primary:hover {
+      background: #125b54;
+    }
+    select {
+      height: 36px; min-width: 110px; padding-block: 0;
+      max-width: 160px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 300px 1fr 295px;
+      height: calc(100dvh - 66px);
+    }
+    aside {
+      overflow: auto;
+      padding: 0 19px 20px;
+      scrollbar-width: thin;
+    }
+    h2,
+    h3 {
+      font-weight: 600;
+      margin: 0;
+    }
+    h2 {
+      font-size: 16px;
+    }
+    h3,
+    summary {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--green);
+      padding: 15px 0 9px;
+    }
+    summary {
+      cursor: pointer;
+    }
+    .bar {
+      height: 56px;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+    small,
+    .hint,
+    footer {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .hint {
+      line-height: 1.7;
+      margin: 4px 0 10px;
+    }
+    section {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 7px;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 60px 1fr 74px;
+      gap: 10px;
+      min-height: 42px;
+      font-size: 13px;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 5px 4px;
+      text-align: right;
+      font-family: monospace;
+      font-size: 13px;
+    }
+    input[type="range"] {
+      margin: 0;
+      width: 100%;
+      padding: 0;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+    .changed label {
+      color: #b4511d;
+      font-weight: 600;
+    }
+    .changed input[type="number"] {
+      border-color: #dfab8c;
+    }
+    article {
+      position: relative;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      min-height: 0;
+      min-width: 0;
+      background-color: #f5f7f5;
+      background-image: radial-gradient(#d8e0dd 0.85px, transparent 1px);
+      background-size: 16px 16px;
+      border-inline: 1px solid var(--line);
+    }
+    article .bar {
+      margin: 0 20px;
+      border: none;
+      flex-wrap: wrap;
+      height: auto;
+      min-height: 54px;
+    }
+    #status {
+      font-size: 12px;
+      color: var(--green);
+      font-weight: 500;
+    }
+    #status.error {
+      color: #a63a15;
+      background: #ffecdf;
+      padding: 7px;
+      border-radius: 6px;
+    }
+    #view {
+      position: relative;
+      min-height: 0;
+    }
+    #view svg {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      inset: 0;
+    }
+    #view svg rect {
+      fill: transparent;
+    }
+    #view text {
+      font-family: system-ui, sans-serif;
+      font-weight: 500;
+      fill: #526c70;
+    }
+    #view svg > path {
+      stroke: #b8cbc7;
+    }
+    #view.hidePoints circle,
+    #view.hideGuides svg > path,
+    #view.hideGuides text,
+    #view.hideBones polyline {
+      display: none;
+    }
+    #view circle {
+      stroke: white;
+      stroke-width: 2px;
+      r: 7px;
+    }
+    footer {
+      justify-content: center;
+      gap: 16px;
+      padding: 14px 5px;
+      flex-wrap: wrap;
+    }
+    footer label {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    input {
+      accent-color: var(--green);
+    }
+    nav {
+      border-radius: 7px;
+      background: #eff3f2;
+      gap: 0;
+      margin: 18px 0 10px;
+      padding: 3px;
+    }
+    nav button {
+      flex: 1;
+      padding: 6px;
+      border: 0;
+      background: none;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    nav .on {
+      background: white;
+      color: var(--green);
+      font-weight: 600;
+      box-shadow: 0 1px 4px #102e3420;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 13px;
+    }
+    td,
+    th {
+      text-align: right;
+      border-bottom: 1px solid #e6ecea;
+      padding: 9px 0;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 12px;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    td:not(:first-child) {
+      font-family: monospace;
+    }
+    #report {
+      margin-top: 15px;
+      line-height: 1.8;
+      color: var(--green);
+      background: #eef7f4;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+    }
+    #reset,
+    #remove {
+      padding: 4px 7px;
+      font-size: 12px;
+    }
+    @media (max-width: 1050px) {
+      main {
+        grid-template-columns: 260px 1fr 245px;
+      }
+      aside {
+        padding-inline: 12px;
+      }
+      header span {
+        display: none;
+      }
+    }
+    @media (max-width: 850px) {
+      main {
+        display: flex;
+        flex-direction: column;
+        height: auto;
+      }
+      article {
+        order: -1;
+        height: 55dvh;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        border-bottom: 1px solid var(--line);
+      }
+      header {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 12px;
+        gap: 6px;
+      }
+      header button,
+      select {
+        padding: 6px;
+        font-size: 12px;
+      }
+      aside {
+        overflow: visible;
+      }
+      footer {
+        gap: 8px;
+        padding: 6px;
+      }
+      .row {
+        min-height: 46px;
+      }
+      #view {
+        flex: 1;
+      }
+    }
+  </style>
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path
+          fill="#126e65"
+          d="m16 1 15 9-15 9L1 10zm-15 15 4-2 11 7 11-7 4 2-15 9zm0 6 4-2 11 7 11-7 4 2-15 9z"
+        /></svg
+      >EIDOS
+    </div>
+    <span>人体比例编辑器</span>
+    <select class="push" id="preset" aria-label="选择预设">
+      <option value="">选择预设</option>
+    </select>
+    <button id="save" disabled>保存预设</button
+    ><button id="remove" disabled>删除预设</button>
+    <button id="json" disabled>导出 JSON</button
+    ><button id="svg" class="primary" disabled>导出 SVG</button>
+  </header>
+  <main>
+    <aside>
+      <div class="bar">
+        <h2>比例参数</h2>
+        <button id="reset">恢复默认</button>
+      </div>
+      <div id="inputs"></div>
+    </aside>
+    <article>
+      <div class="bar">
+        <h2>正面站姿</h2>
+        <small id="dims"></small>
+        <div role="status" id="status">正在连接…</div>
+      </div>
+      <div id="view"></div>
+      <footer>
+        <label
+          ><input type="checkbox" checked data-layer="Points" />关键点</label
+        ><label><input type="checkbox" checked data-layer="Bones" />骨架</label
+        ><label
+          ><input type="checkbox" checked data-layer="Guides" />辅助线</label
+        ><small>左侧标尺为离地高度占比</small>
+      </footer>
+    </article>
+    <aside>
+      <div class="bar">
+        <h2>计算结果</h2>
+        <small id="unit"></small>
+      </div>
+      <nav>
+        <button id="measures" class="on">实际尺寸</button
+        ><button id="coords">关键点坐标</button>
+      </nav>
+      <table id="table"></table>
+      <div id="report"></div>
+      <p class="hint">
+        基准取自 AIST 青年女性实测均值。线条为结构示意，手脚和胸部尚未细化。
+      </p>
+    </aside>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const groups = [
+      [
+        "整体",
+        [
+          ["height_mm", "身高 mm", 1200, 2100, 1],
+          ["heads", "头身比", 4, 10, 0.01],
+        ],
+      ],
+      [
+        "躯干宽度",
+        [
+          ["shoulder_width", "肩宽"],
+          ["waist_width", "腰宽"],
+          ["hip_width", "胯宽"],
+        ],
+      ],
+      [
+        "四肢长度",
+        [
+          ["thigh", "大腿"],
+          ["shin", "小腿"],
+          ["upper_arm", "上臂"],
+          ["forearm", "前臂"],
+        ],
+      ],
+      [
+        "围度",
+        [
+          ["waist_girth", "腰围"],
+          ["hip_girth", "臀围"],
+        ],
+      ],
+      [
+        "画布",
+        [
+          ["width", "宽 px", 256, 4096, 1],
+          ["height", "高 px", 256, 4096, 1],
+          ["fill", "占高比", 0.1, 1, 0.01],
+        ],
+      ],
+    ];
+    const names = {
+      height: "身高",
+      head_height: "头高",
+      head_width: "头宽",
+      crotch_height: "裆高",
+    };
+    const pointNames = {
+      top: "头顶",
+      chin: "下巴",
+      crotch: "裆部",
+      head: "头侧",
+      shoulder: "肩外缘",
+      waist: "腰部",
+      hip: "胯部",
+      leg: "大腿起点",
+      knee: "膝盖",
+      ankle: "脚踝",
+      sole: "脚底",
+      arm: "上臂起点",
+      elbow: "肘部",
+      wrist: "手腕",
+    };
+    let defaults,
+      values,
+      last,
+      serial = 0,
+      timer,
+      coordinates = false;
+    const storeKey = "eidos.presets.v1";
+    let presets = new Map();
+    try {
+      presets = new Map(JSON.parse(localStorage.getItem(storeKey) || "[]"));
+    } catch {}
+    function choices(key = "") {
+      $("preset").length = 1;
+      for (const name of presets.keys())
+        $("preset").add(new Option(name, name));
+      $("preset").value = key;
+      $("remove").disabled = !key;
+    }
+    function persist(map, key) {
+      try {
+        localStorage.setItem(storeKey, JSON.stringify([...map]));
+        presets = map;
+        choices(key);
+      } catch {
+        alert("无法写入浏览器存储，请检查隐私设置。");
+      }
+    }
+    function controls() {
+      for (const [title, fields] of groups) {
+        const block = document.createElement(
+          title === "画布" ? "details" : "section",
+        );
+        block.innerHTML =
+          title === "画布"
+            ? "<summary>画布设置</summary>"
+            : "<h3>" + title + "</h3>";
+        for (const [key, name, min = 0.6, max = 1.4, step = 0.01] of fields) {
+          if (key !== "height") names[key] = name;
+          const row = document.createElement("div");
+          row.className = "row";
+          row.innerHTML =
+            '<label for="' +
+            key +
+            '">' +
+            name +
+            '</label><input type="range" aria-label="' +
+            name +
+            '滑块" min="' +
+            min +
+            '" max="' +
+            max +
+            '" step="' +
+            step +
+            '"><input type="number" id="' +
+            key +
+            '" step="any">';
+          const [slider, number] = row.querySelectorAll("input");
+          slider.oninput = () => {
+            number.value = slider.value;
+            number.oninput();
+          };
+          number.oninput = () => {
+            values[key] = number.valueAsNumber;
+            slider.value = number.value;
+            queue();
+          };
+          block.append(row);
+        }
+        if (title === "整体")
+          block.insertAdjacentHTML(
+            "beforeend",
+            '<p class="hint">下方系数 1.00 为基准，1.10 表示增加 10%。橙色标出已修改项。</p>',
+          );
+        if (title === "围度")
+          block.insertAdjacentHTML(
+            "beforeend",
+            '<p class="hint">围度只计入数据，正面轮廓请调腰宽和胯宽。</p>',
+          );
+        $("inputs").append(block);
+      }
+    }
+    function load(v) {
+      values = { ...v };
+      for (const key in defaults) {
+        const input = $(key);
+        input.value = key === "heads" ? Number(v[key].toFixed(5)) : v[key];
+        input.previousElementSibling.value = v[key];
+      }
+      queue();
+    }
+    function status(message, error = false) {
+      $("status").textContent = message;
+      $("status").className = error ? "error" : "";
+    }
+    function lock(disabled) {
+      for (const id of ["svg", "json", "save"]) $(id).disabled = disabled;
+    }
+    function queue() {
+      const id = ++serial;
+      clearTimeout(timer);
+      lock(true);
+      for (const k in defaults)
+        $(k).parentElement.classList.toggle(
+          "changed",
+          values[k] !== defaults[k],
+        );
+      status("计算中…");
+      timer = setTimeout(async () => {
+        try {
+          const res = await fetch("/preview", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(values),
+          });
+          const result = await res.json();
+          if (id !== serial) return;
+          if (!res.ok) {
+            const msg = result.error || "";
+            status(
+              msg.includes("viewport")
+                ? "画布过窄或占高比无效"
+                : msg.includes("incompatible")
+                  ? "比例冲突，请缩短肢体或调整头身比"
+                  : "请输入有效的正数，画布宽高须为整数",
+              true,
+            );
+            $("view").style.opacity = 0.24;
+            $("table").replaceChildren();
+            $("report").textContent = "参数无效，淡色图为上一次有效结果。";
+            last = null;
+            return;
+          }
+          last = result;
+          $("view").style.opacity = 1;
+          $("view").innerHTML = result.svg;
+          $("view")
+            .querySelectorAll("text")
+            .forEach((t) => {
+              const key = t.textContent.toLowerCase();
+              if (key.startsWith("eidos")) t.remove();
+              else if (pointNames[key]) t.textContent = pointNames[key];
+            });
+          $("dims").textContent = values.width + " × " + values.height + " px";
+          status("● 已更新");
+          report();
+          lock(false);
+        } catch {
+          if (id === serial) status("连接中断，请检查 SSH 后刷新", true);
+        }
+      }, 85);
+    }
+    function report() {
+      if (!last) return;
+      const d = last.data,
+        m = d.measurements_mm;
+      $("measures").classList.toggle("on", !coordinates);
+      $("coords").classList.toggle("on", coordinates);
+      $("unit").textContent = coordinates ? "像素 px" : "毫米 mm";
+      let rows = coordinates
+        ? [["画面位置", "X", "Y"]]
+        : [["部位", "尺寸", "占身高"]];
+      if (coordinates) {
+        for (const [key, [x, y]] of Object.entries(d.points_px).sort(
+          (a, b) => a[1][1] - b[1][1],
+        )) {
+          const [part, side] = key.split("_");
+          rows.push([
+            (side === "l" ? "左" : side === "r" ? "右" : "") + pointNames[part],
+            x.toFixed(1),
+            y.toFixed(1),
+          ]);
+        }
+      } else {
+        for (const k of Object.keys(names))
+          if (k in m)
+            rows.push([
+              names[k],
+              m[k].toFixed(1),
+              ((100 * m[k]) / m.height).toFixed(1) + "%",
+            ]);
+      }
+      $("table").innerHTML = rows
+        .map((r, i) => {
+          const tag = i ? "td" : "th";
+          return (
+            "<tr>" +
+            r.map((c) => "<" + tag + ">" + c + "</" + tag + ">").join("") +
+            "</tr>"
+          );
+        })
+        .join("");
+      $("report").textContent = coordinates
+        ? "原点在画布左上角，X 向右，Y 向下。"
+        : "当前 " +
+          d.heads.toFixed(2) +
+          " 头身 · 裆高占比 " +
+          ((100 * m.crotch_height) / m.height).toFixed(1) +
+          "%";
+    }
+    $("measures").onclick = () => {
+      coordinates = false;
+      report();
+    };
+    $("coords").onclick = () => {
+      coordinates = true;
+      report();
+    };
+    document
+      .querySelectorAll("[data-layer]")
+      .forEach(
+        (el) =>
+          (el.onchange = () =>
+            $("view").classList.toggle("hide" + el.dataset.layer, !el.checked)),
+      );
+    $("reset").onclick = () => {
+      if (defaults) {
+        choices();
+        load(defaults);
+      }
+    };
+    $("save").onclick = () => {
+      const name = prompt(
+        "预设名称（保存在当前浏览器）",
+        $("preset").value,
+      )?.trim();
+      if (!name || (presets.has(name) && !confirm("覆盖同名预设？"))) return;
+      persist(new Map(presets).set(name, { ...values }), name);
+    };
+    $("remove").onclick = () => {
+      const name = $("preset").value;
+      if (name && confirm("删除预设「" + name + "」？")) {
+        const map = new Map(presets);
+        map.delete(name);
+        persist(map, "");
+      }
+    };
+    $("preset").onchange = (e) => {
+      const name = e.target.value;
+      $("remove").disabled = !name;
+      if (name) load(presets.get(name));
+    };
+    for (const kind of ["svg", "json"])
+      $(kind).onclick = () => {
+        const a = document.createElement("a");
+        a.download =
+          "Eidos_" +
+          values.height_mm +
+          "mm_" +
+          values.heads.toFixed(2) +
+          "heads_" +
+          Date.now() +
+          "." +
+          kind;
+        a.href = URL.createObjectURL(
+          new Blob(
+            [kind === "svg" ? last.svg : JSON.stringify(last.data, null, 2)],
+            { type: kind === "svg" ? "image/svg+xml" : "application/json" },
+          ),
+        );
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+      };
+    fetch("/defaults")
+      .then((r) => r.json())
+      .then((v) => {
+        defaults = v;
+        controls();
+        choices();
+        load(v);
+      })
+      .catch(() => status("无法获取初始参数，请刷新", true));
+  </script>
+</html>
