@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 
 import eidos_native as native
@@ -15,7 +16,7 @@ def build(
     height=1536,
     fill=0.9,
 ):
-    if not (0 < fill <= 1 and 1 <= width <= 65535 and 1 <= height <= 65535):
+    if not (math.isfinite(fill) and fill > 0 and width > 0 and height > 0):
         raise ValueError("invalid viewport or fill")
     factors = factors or {}
     m, points = native.female_body(height_mm, heads, factors)
@@ -24,10 +25,8 @@ def build(
     pixels = {
         k: (width / 2 + x * scale, top + y * scale) for k, (x, y) in points.items()
     }
-    if not all(
-        0 <= x <= width and -1e-8 <= y <= height + 1e-8 for x, y in pixels.values()
-    ):
-        raise ValueError("figure outside viewport, reduce fill or increase width")
+    if not all(math.isfinite(v) for point in pixels.values() for v in point):
+        raise ValueError("non-finite viewport projection")
     return {
         "profile": "aist-1991-92-female-v1",
         "heads": heads,

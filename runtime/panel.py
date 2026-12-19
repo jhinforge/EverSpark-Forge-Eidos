@@ -33,8 +33,7 @@ def preview(values):
     if not isinstance(values, dict) or values.keys() != DEFAULTS.keys() | FACTORS:
         raise ValueError("参数不完整")
     if not all(
-        type(x) in (int, float) and math.isfinite(x) and 0 < x <= 65535
-        for x in values.values()
+        type(x) in (int, float) and math.isfinite(x) and x > 0 for x in values.values()
     ):
         raise ValueError("请使用正数")
     if any(type(values[key]) is not int for key in ("width", "height")):

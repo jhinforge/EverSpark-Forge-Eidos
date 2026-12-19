@@ -410,8 +410,8 @@
       [
         "整体",
         [
-          ["height_mm", "身高 mm", 1200, 2100, 1],
-          ["heads", "头身比", 4, 10, 0.01],
+          ["height_mm", "身高 mm"],
+          ["heads", "头身比"],
         ],
       ],
       [
@@ -441,9 +441,9 @@
       [
         "画布",
         [
-          ["width", "宽 px", 256, 4096, 1],
-          ["height", "高 px", 256, 4096, 1],
-          ["fill", "占高比", 0.1, 1, 0.01],
+          ["width", "宽 px"],
+          ["height", "高 px"],
+          ["fill", "占高比"],
         ],
       ],
     ];
@@ -505,7 +505,7 @@
           title === "画布"
             ? "<summary>画布设置</summary>"
             : "<h3>" + title + "</h3>";
-        for (const [key, name, min = 0.6, max = 1.4, step = 0.01] of fields) {
+        for (const [key, name] of fields) {
           if (key !== "height") names[key] = name;
           const row = document.createElement("div");
           row.className = "row";
@@ -516,23 +516,32 @@
             name +
             '</label><input type="range" aria-label="' +
             name +
-            '滑块" min="' +
-            min +
-            '" max="' +
-            max +
-            '" step="' +
-            step +
-            '"><input type="number" id="' +
+            '滑块" min="-50" max="50" value="0" step="1"><input type="number" id="' +
             key +
             '" step="any">';
           const [slider, number] = row.querySelectorAll("input");
+          const pixels = key === "width" || key === "height";
+          // The thumb represents a relative adjustment, never an absolute limit.
+          let anchor;
           slider.oninput = () => {
-            number.value = slider.value;
-            number.oninput();
+            anchor ??= values[key] > 0 ? values[key] : defaults[key];
+            const delta = slider.valueAsNumber;
+            const next = pixels
+              ? Math.max(1, anchor + delta * Math.max(1, Math.round(anchor / 100)))
+              : Number((anchor * (1 + delta / 100)).toPrecision(12));
+            number.value = next;
+            values[key] = next;
+            slider.setAttribute("aria-valuetext", number.value);
+            queue();
+          };
+          slider.onchange = () => {
+            anchor = undefined;
+            slider.value = 0;
           };
           number.oninput = () => {
             values[key] = number.valueAsNumber;
-            slider.value = number.value;
+            slider.onchange();
+            slider.setAttribute("aria-valuetext", number.value);
             queue();
           };
           block.append(row);
@@ -540,7 +549,7 @@
         if (title === "整体")
           block.insertAdjacentHTML(
             "beforeend",
-            '<p class="hint">下方系数 1.00 为基准，1.10 表示增加 10%。橙色标出已修改项。</p>',
+            '<p class="hint">滑块左右微调，松手回中，可反复拖动。右侧可直接输入数值。下方系数 1.00 为基准。</p>',
           );
         if (title === "围度")
           block.insertAdjacentHTML(
@@ -554,8 +563,9 @@
       values = { ...v };
       for (const key in defaults) {
         const input = $(key);
-        input.value = key === "heads" ? Number(v[key].toFixed(5)) : v[key];
-        input.previousElementSibling.value = v[key];
+        input.value = key === "heads" && v[key] === defaults.heads ? Number(v[key].toFixed(5)) : v[key];
+        input.previousElementSibling.onchange();
+        input.previousElementSibling.setAttribute("aria-valuetext", input.value);
       }
       queue();
     }
@@ -589,7 +599,7 @@
             const msg = result.error || "";
             status(
               msg.includes("viewport")
-                ? "画布过窄或占高比无效"
+                ? "画布尺寸或占高比无效"
                 : msg.includes("incompatible")
                   ? "比例冲突，请缩短肢体或调整头身比"
                   : "请输入有效的正数，画布宽高须为整数",
@@ -612,7 +622,10 @@
               else if (pointNames[key]) t.textContent = pointNames[key];
             });
           $("dims").textContent = values.width + " × " + values.height + " px";
-          status("● 已更新");
+          const cropped = Object.values(result.data.points_px).some(
+            ([x, y]) => x < 0 || x > values.width || y < -1e-8 || y > values.height + 1e-8,
+          );
+          status(cropped ? "部分结构超出画布" : "● 已更新");
           report();
           lock(false);
         } catch {

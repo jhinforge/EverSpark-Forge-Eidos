@@ -34,9 +34,9 @@ class TestBinding(unittest.TestCase):
 
     def test_invalid_input(self):
         for options in (
-            {"width": 10},
+            {"width": 0},
             {"heads": 0},
-            {"fill": 1.5},
+            {"fill": 0},
             {"factors": {"shin": float("inf")}},
         ):
             with self.assertRaises(ValueError):
