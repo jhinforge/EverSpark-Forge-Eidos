@@ -1,0 +1,13 @@
+[package]
+name = "eidos-python"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "eidos_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+eidos-core = { path = "../../core" }
+pyo3 = { version = "0.25.1", features = ["extension-module"] }
